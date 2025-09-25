@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>有趣的磁现象 - 交互式学习体验</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 25%, #16213e 50%, #1a1a2e 75%, #0c0c0c 100%);
+            overflow-x: hidden;
+            cursor: none;
+        }
+        
+        /* 自定义光标 */
+        .custom-cursor {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #00f5ff 0%, rgba(0, 245, 255, 0.3) 70%, transparent 100%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transition: transform 0.1s ease;
+        }
+        
+        .cursor-trail {
+            position: fixed;
+            width: 6px;
+            height: 6px;
+            background: #00f5ff;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9998;
+            opacity: 0.6;
+        }
+        
+        /* 粒子背景 */
+        .particles-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+        
+        /* 霓虹效果 */
+        .neon-text {
+            color: #00f5ff;
+            text-shadow: 
+                0 0 5px #00f5ff,
+                0 0 10px #00f5ff,
+                0 0 15px #00f5ff,
+                0 0 20px #00f5ff;
+        }
+        
+        .neon-border {
+            border: 2px solid #00f5ff;
+            box-shadow: 
+                0 0 10px #00f5ff,
+                inset 0 0 10px rgba(0, 245, 255, 0.1);
+        }
+        
+        /* 毛玻璃效果 */
+        .glass-morphism {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        /* 实验卡片样式 */
+        .experiment-card {
+            background: linear-gradient(135deg, rgba(0, 245, 255, 0.1) 0%, rgba(138, 43, 226, 0.1) 100%);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(0, 245, 255, 0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .experiment-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 245, 255, 0.2), transparent);
+            transition: left 0.5s ease;
+        }
+        
+        .experiment-card:hover::before {
+            left: 100%;
+        }
+        
+        .experiment-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0, 245, 255, 0.3);
+            border-color: #00f5ff;
+        }
+        
+        /* 磁力线动画 */
+        .magnetic-field {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0.3;
+        }
+        
+        .field-line {
+            position: absolute;
+            height: 2px;
+            background: linear-gradient(90deg, #ff6b6b, #4ecdc4);
+            border-radius: 1px;
+            animation: fieldFlow 3s ease-in-out infinite;
+        }
+        
+        @keyframes fieldFlow {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.8; }
+        }
+        
+        /* 游戏界面样式 */
+        .game-container {
+            background: linear-gradient(135deg, rgba(138, 43, 226, 0.2) 0%, rgba(0, 245, 255, 0.2) 100%);
+            border: 2px solid rgba(138, 43, 226, 0.5);
+        }
+        
+        .magnet {
+            width: 60px;
+            height: 20px;
+            position: absolute;
+            cursor: grab;
+            transition: transform 0.1s ease;
+        }
+        
+        .magnet:active {
+            cursor: grabbing;
+        }
+        
+        .magnet.north {
+            background: linear-gradient(135deg, #ff6b6b, #ff8e8e);
+            border-radius: 10px 2px 2px 10px;
+        }
+        
+        .magnet.south {
+            background: linear-gradient(135deg, #4ecdc4, #6ee6e6);
+            border-radius: 2px 10px 10px 2px;
+        }
+        
+        /* 进度条样式 */
+        .progress-bar {
+            background: linear-gradient(90deg, #ff6b6b, #4ecdc4);
+            height: 4px;
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+        
+        /* 动画关键帧 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .fade-in-up {
+            animation: fadeInUp 0.6s ease forwards;
+        }
+        
+        .pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        .float {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .experiment-card {
+                margin: 0.5rem;
+            }
+            
+            .neon-text {
+                font-size: 1.5rem;
+            }
+        }
+        
+        /* 隐藏滚动条但保持功能 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #00f5ff, #8a2be2);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #8a2be2, #00f5ff);
+        }
+    </style>
+</head>
+<body class="text-white">
+    <!-- 自定义光标 -->
+    <div class="custom-cursor" id="cursor"></div>
+    
+    <!-- 粒子背景 -->
+    <div class="particles-bg" id="particles"></div>
+    
+    <!-- 导航栏 -->
+    <nav class="fixed top-0 w-full z-50 glass-morphism p-4">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold neon-text">有趣的磁现象</h1>
+            <div class="flex space-x-4">
+                <a href="#theory" class="hover:text-cyan-400 transition-colors">基础理论</a>
+                <a href="#experiments" class="hover:text-cyan-400 transition-colors">实验探索</a>
+                <a href="#games" class="hover:text-cyan-400 transition-colors">互动游戏</a>
+                <a href="#quiz" class="hover:text-cyan-400 transition-colors">知识问答</a>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- 主页面内容 -->
+    <main class="pt-20">
+        <!-- 英雄区域 -->
+        <section class="min-h-screen flex items-center justify-center relative">
+            <div class="text-center z-10">
+                <h1 class="text-6xl md:text-8xl font-bold mb-6 neon-text fade-in-up">
+                    磁现象的奇妙世界
+                </h1>
+                <p class="text-xl md:text-2xl mb-8 text-gray-300 fade-in-up">
+                    探索磁力的神秘，体验科学的魅力
+                </p>
+                <button id="startLearning" class="neon-border px-8 py-4 text-xl font-semibold rounded-lg hover:bg-cyan-400 hover:text-black transition-all duration-300 fade-in-up">
+                    开始探索之旅
+                </button>
+            </div>
+            
+            <!-- 3D磁场可视化 -->
+            <div class="absolute inset-0 opacity-30">
+                <div class="magnetic-field">
+                    <div class="field-line" style="top: 20%; left: 10%; width: 300px; transform: rotate(15deg);"></div>
+                    <div class="field-line" style="top: 30%; left: 60%; width: 250px; transform: rotate(-20deg);"></div>
+                    <div class="field-line" style="top: 50%; left: 20%; width: 400px; transform: rotate(10deg);"></div>
+                    <div class="field-line" style="top: 70%; left: 40%; width: 300px; transform: rotate(-15deg);"></div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 基础理论部分 -->
+        <section id="theory" class="py-20">
+            <div class="container mx-auto px-4">
+                <h2 class="text-4xl md:text-6xl font-bold text-center mb-16 neon-text">
+                    磁学基础理论
+                </h2>
+                
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <!-- 磁极性质 -->
+                    <div class="glass-morphism p-8 rounded-2xl hover:scale-105 transition-transform">
+                        <div class="text-center mb-6">
+                            <i class="fas fa-magnet text-6xl text-red-500 mb-4"></i>
+                            <h3 class="text-2xl font-bold text-cyan-400">磁极性质</h3>
+                        </div>
+                        <p class="text-gray-300 leading-relaxed">
+                            每个磁体都有两个磁极——N极和S极。这是磁体最基本的性质，就像硬币的两面一样不可分割。
+                        </p>
+                    </div>
+                    
+                    <!-- 相互作用 -->
+                    <div class="glass-morphism p-8 rounded-2xl hover:scale-105 transition-transform">
+                        <div class="text-center mb-6">
+                            <i class="fas fa-arrows-alt-h text-6xl text-blue-500 mb-4"></i>
+                            <h3 class="text-2xl font-bold text-cyan-400">相互作用</h3>
+                        </div>
+                        <p class="text-gray-300 leading-relaxed">
+                            同名磁极相互排斥，异名磁极相互吸引。这个简单的规律控制着磁体之间所有的相互作用。
+                        </p>
+                    </div>
+                    
+                    <!-- 磁场作用 -->
+                    <div class="glass-morphism p-8 rounded-2xl hover:scale-105 transition-transform">
+                        <div class="text-center mb-6">
+                            <i class="fas fa-wifi text-6xl text-green-500 mb-4"></i>
+                            <h3 class="text-2xl font-bold text-cyan-400">磁场作用</h3>
+                        </div>
+                        <p class="text-gray-300 leading-relaxed">
+                            磁极间的相互作用是通过磁场发生的，磁场是磁力传递的媒介，就像无线电波传递信息一样。
+                        </p>
+                    </div>
+                    
+                    <!-- 磁化过程 -->
+                    <div class="glass-morphism p-8 rounded-2xl hover:scale-105 transition-transform">
+                        <div class="text-center mb-6">
+                            <i class="fas fa-plus-circle text-6xl text-purple-500 mb-4"></i>
+                            <h3 class="text-2xl font-bold text-cyan-400">磁化过程</h3>
+                        </div>
+                        <p class="text-gray-300 leading-relaxed">
+                            利用磁场的磁化作用，能够给磁体充磁，使原本没有磁性的材料获得磁性。
+                        </p>
+                    </div>
+                    
+                    <!-- 退磁过程 -->
+                    <div class="glass-morphism p-8 rounded-2xl hover:scale-105 transition-transform">
+                        <div class="text-center mb-6">
+                            <i class="fas fa-fire text-6xl text-orange-500 mb-4"></i>
+                            <h3 class="text-2xl font-bold text-cyan-400">退磁过程</h3>
+                        </div>
+                        <p class="text-gray-300 leading-relaxed">
+                            利用加热和剧烈振动能够给磁体退磁，使其失去磁性，这是磁化的逆过程。
+                        </p>
+                    </div>
+                    
+                    <!-- 应用领域 -->
+                    <div class="glass-morphism p-8 rounded-2xl hover:scale-105 transition-transform">
+                        <div class="text-center mb-6">
+                            <i class="fas fa-cogs text-6xl text-yellow-500 mb-4"></i>
+                            <h3 class="text-2xl font-bold text-cyan-400">应用领域</h3>
+                        </div>
+                        <p class="text-gray-300 leading-relaxed">
+                            磁现象广泛应用于医疗、交通、存储、导航、工业等领域，是现代科技的重要基础。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 实验探索部分 -->
+        <section id="experiments" class="py-20">
+            <div class="container mx-auto px-4">
+                <h2 class="text-4xl md:text-6xl font-bold text-center mb-16 neon-text">
+                    七大经典实验
+                </h2>
+                
+                <div class="grid lg:grid-cols-2 gap-8">
+                    <!-- 实验1：有趣的磁分子 -->
+                    <div class="experiment-card p-8 rounded-2xl">
+                        <div class="flex items-center mb-6">
+                            <div class="w-16 h-16 bg-gradient-to-br from-red-500 to-pink-500 rounded-full flex items-center justify-center mr-6">
+                                <i class="fas fa-atom text-2xl text-white"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-cyan-400">有趣的磁分子</h3>
+                                <p class="text-gray-400">磁化过程的微观解释</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">实验器材：</h4>
+                            <p class="text-gray-300">磁分子模型1个，条形磁铁1根</p>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">实验步骤：</h4>
+                            <ol class="space-y-2 text-gray-300">
+                                <li>1. 摇动磁分子模型，观察杂乱分布→无磁性</li>
+                                <li>2. 磁铁缓缓向右移动→分子取向一致</li>
+                                <li>3. 改换磁极重做实验→磁极翻转</li>
+                            </ol>
+                        </div>
+                        
+                        <div class="bg-black bg-opacity-30 p-4 rounded-lg">
+                            <p class="text-cyan-300 font-semibold">核心原理：</p>
+                            <p class="text-gray-300">磁化的本质是磁畴的重新排列，原本杂乱无章的磁分子在外磁场作用下变得整齐有序。</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 实验2：打出来的磁性 -->
+                    <div class="experiment-card p-8 rounded-2xl">
+                        <div class="flex items-center mb-6">
+                            <div class="w-16 h-16 bg-gradient-to-br from-orange-500 to-red-500 rounded-full flex items-center justify-center mr-6">
+                                <i class="fas fa-hammer text-2xl text-white"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-cyan-400">打出来的磁性</h3>
+                                <p class="text-gray-400">地磁场中的感应磁化</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">实验器材：</h4>
+                            <p class="text-gray-300">钢棒1根，铁锤，指南针1个，铁屑适量</p>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">实验步骤：</h4>
+                            <ol class="space-y-2 text-gray-300">
+                                <li>1. 检验钢棒初始无磁性</li>
+                                <li>2. 南北方向放置，与水平成45°</li>
+                                <li>3. 用铁锤猛力敲击10下</li>
+                                <li>4. 检验获得的磁性</li>
+                            </ol>
+                        </div>
+                        
+                        <div class="bg-black bg-opacity-30 p-4 rounded-lg">
+                            <p class="text-cyan-300 font-semibold">核心原理：</p>
+                            <p class="text-gray-300">利用地磁场进行磁化，振动帮助钢材内部磁畴重新排列。</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 实验3：充磁和去磁的模拟实验 -->
+                    <div class="experiment-card p-8 rounded-2xl">
+                        <div class="flex items-center mb-6">
+                            <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center mr-6">
+                                <i class="fas fa-bolt text-2xl text-white"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-cyan-400">充磁和去磁模拟</h3>
+                                <p class="text-gray-400">电磁感应的充磁与退磁</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">实验器材：</h4>
+                            <p class="text-gray-300">透明玻璃试管1支，小磁针1个，螺线管1个，直流电源1台，钢屑适量</p>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">实验现象：</h4>
+                            <ul class="space-y-2 text-gray-300">
+                                <li>• 通电 → 钢屑排队 → 获得磁性</li>
+                                <li>• 摇动 → 分布杂乱 → 失去磁性</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="bg-black bg-opacity-30 p-4 rounded-lg">
+                            <p class="text-cyan-300 font-semibold">核心原理：</p>
+                            <p class="text-gray-300">螺线管通电产生磁场使钢屑磁化，机械振动使其退磁。</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 实验4：有趣的磁阵 -->
+                    <div class="experiment-card p-8 rounded-2xl">
+                        <div class="flex items-center mb-6">
+                            <div class="w-16 h-16 bg-gradient-to-br from-green-500 to-teal-500 rounded-full flex items-center justify-center mr-6">
+                                <i class="fas fa-th text-2xl text-white"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-cyan-400">有趣的磁阵</h3>
+                                <p class="text-gray-400">磁极相互作用的宏观展示</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">实验器材：</h4>
+                            <p class="text-gray-300">钢针7根，软木塞7个，条形磁铁1根，塑料盆1个</p>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">奇妙现象：</h4>
+                            <ul class="space-y-2 text-gray-300">
+                                <li>• 同极相斥 → 自动排成整齐阵形</li>
+                                <li>• 异极相吸 → 总是靠拢在一起</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="bg-black bg-opacity-30 p-4 rounded-lg">
+                            <p class="text-cyan-300 font-semibold">核心原理：</p>
+                            <p class="text-gray-300">磁极间的相互作用力决定了磁针的排列方式。</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 实验5：大磁铁的磁力大 -->
+                    <div class="experiment-card p-8 rounded-2xl">
+                        <div class="flex items-center mb-6">
+                            <div class="w-16 h-16 bg-gradient-to-br from-purple-500 to-indigo-500 rounded-full flex items-center justify-center mr-6">
+                                <i class="fas fa-surprise text-2xl text-white"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-cyan-400">大磁铁的磁力大</h3>
+                                <p class="text-gray-400">磁化现象的意外发现</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">反直觉现象：</h4>
+                            <p class="text-gray-300">小曲别针竟能"战胜"大磁铁！</p>
+                        </div>
+                        
+                        <div class="bg-black bg-opacity-30 p-4 rounded-lg">
+                            <p class="text-cyan-300 font-semibold">核心原理：</p>
+                            <p class="text-gray-300">磁化后的曲别针成为更强的局部磁源，距离近时磁力更强。</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 实验6：特殊的磁摆 -->
+                    <div class="experiment-card p-8 rounded-2xl">
+                        <div class="flex items-center mb-6">
+                            <div class="w-16 h-16 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-full flex items-center justify-center mr-6">
+                                <i class="fas fa-fire text-2xl text-white"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-cyan-400">特殊的磁摆</h3>
+                                <p class="text-gray-400">热退磁现象的巧妙利用</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">动态过程：</h4>
+                            <ol class="space-y-2 text-gray-300">
+                                <li>1. 磁铁吸住钢钉</li>
+                                <li>2. 火焰加热 → 钢钉脱离</li>
+                                <li>3. 冷却后重新被吸住</li>
+                                <li>4. 循环往复摆动</li>
+                            </ol>
+                        </div>
+                        
+                        <div class="bg-black bg-opacity-30 p-4 rounded-lg">
+                            <p class="text-cyan-300 font-semibold">科学原理：</p>
+                            <p class="text-gray-300">居里温度与热退磁现象，温度影响磁性强弱。</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 实验7：有趣的钢针花 -->
+                    <div class="experiment-card p-8 rounded-2xl">
+                        <div class="flex items-center mb-6">
+                            <div class="w-16 h-16 bg-gradient-to-br from-pink-500 to-rose-500 rounded-full flex items-center justify-center mr-6">
+                                <i class="fas fa-flower text-2xl text-white"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-cyan-400">有趣的钢针花</h3>
+                                <p class="text-gray-400">磁极排斥的艺术展现</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-lg font-semibold mb-3 text-purple-400">美丽现象：</h4>
+                            <p class="text-gray-300">磁化钢针自然分布成菊花状，犹如盛开的花朵</p>
+                        </div>
+                        
+                        <div class="bg-black bg-opacity-30 p-4 rounded-lg">
+                            <p class="text-cyan-300 font-semibold">艺术与科学：</p>
+                            <p class="text-gray-300">物理原理的美学表达，同名磁极相互排斥形成对称图案。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 互动游戏部分 -->
+        <section id="games" class="py-20">
+            <div class="container mx-auto px-4">
+                <h2 class="text-4xl md:text-6xl font-bold text-center mb-16 neon-text">
+                    互动游戏体验
+                </h2>
+                
+                <!-- 磁极相互作用游戏 -->
+                <div class="game-container glass-morphism p-8 rounded-2xl mb-12">
+                    <h3 class="text-3xl font-bold text-center mb-8 text-cyan-400">
+                        磁极相互作用模拟器
+                    </h3>
+                    
+                    <div class="flex flex-col lg:flex-row gap-8">
+                        <div class="flex-1">
+                            <div id="magnetGame" class="relative bg-black bg-opacity-50 rounded-xl h-80 overflow-hidden border-2 border-cyan-500">
+                                <div class="magnet north" id="magnet1" style="top: 50px; left: 100px;">
+                                    <div class="text-center text-xs font-bold text-white">N</div>
+                                </div>
+                                <div class="magnet south" id="magnet2" style="top: 150px; left: 300px;">
+                                    <div class="text-center text-xs font-bold text-white">S</div>
+                                </div>
+                            </div>
+                            <p class="text-gray-300 mt-4 text-center">
+                                拖拽磁铁观察相互作用效果
+                            </p>
+                        </div>
+                        
+                        <div class="flex-1">
+                            <div class="glass-morphism p-6 rounded-xl">
+                                <h4 class="text-xl font-bold mb-4 text-purple-400">游戏说明：</h4>
+                                <ul class="space-y-2 text-gray-300">
+                                    <li>• 拖拽红色N极和蓝色S极磁铁</li>
+                                    <li>• 观察同极相斥、异极相吸现象</li>
+                                    <li>• 注意磁力随距离变化</li>
+                                </ul>
+                                
+                                <div class="mt-6">
+                                    <h5 class="font-semibold mb-2 text-cyan-400">当前状态：</h5>
+                                    <div id="gameStatus" class="text-yellow-400 font-semibold">
+                                        准备开始实验
+                                    </div>
+                                </div>
+                                
+                                <button id="resetGame" class="mt-4 bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-2 rounded-lg font-semibold hover:from-pink-500 hover:to-purple-500 transition-all">
+                                    重置位置
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 磁化过程游戏 -->
+                <div class="game-container glass-morphism p-8 rounded-2xl">
+                    <h3 class="text-3xl font-bold text-center mb-8 text-cyan-400">
+                        磁化过程模拟器
+                    </h3>
+                    
+                    <div class="flex flex-col lg:flex-row gap-8">
+                        <div class="flex-1">
+                            <div class="bg-black bg-opacity-50 rounded-xl p-6 border-2 border-purple-500">
+                                <div class="flex justify-between mb-4">
+                                    <span class="text-cyan-400 font-semibold">磁化进度:</span>
+                                    <span id="magnetizationLevel" class="text-yellow-400 font-semibold">0%</span>
+                                </div>
+                                <div class="w-full bg-gray-700 rounded-full h-4 mb-6">
+                                    <div id="magnetizationBar" class="progress-bar h-4 rounded-full" style="width: 0%"></div>
+                                </div>
+                                
+                                <div id="moleculeContainer" class="grid grid-cols-8 gap-2 mb-6">
+                                    <!-- 磁分子将通过JavaScript生成 -->
+                                </div>
+                                
+                                <div class="text-center">
+                                    <button id="magnetizeBtn" class="bg-gradient-to-r from-red-500 to-pink-500 px-6 py-3 rounded-lg font-semibold hover:from-pink-500 hover:to-red-500 transition-all mr-4">
+                                        开始磁化
+                                    </button>
+                                    <button id="demagnetizeBtn" class="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-3 rounded-lg font-semibold hover:from-cyan-500 hover:to-blue-500 transition-all">
+                                        退磁
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex-1">
+                            <div class="glass-morphism p-6 rounded-xl">
+                                <h4 class="text-xl font-bold mb-4 text-purple-400">原理解释：</h4>
+                                <div id="magnetizationExplanation" class="text-gray-300 leading-relaxed">
+                                    磁化前，磁分子（磁畴）方向杂乱无章，整体对外不显磁性。
+                                </div>
+                                
+                                <div class="mt-6">
+                                    <h5 class="font-semibold mb-2 text-cyan-400">操作提示：</h5>
+                                    <ul class="text-gray-300 space-y-1 text-sm">
+                                        <li>• 点击"开始磁化"观察分子排列</li>
+                                        <li>• 磁化程度决定磁性强弱</li>
+                                        <li>• "退磁"可恢复初始状态</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 知识问答部分 -->
+        <section id="quiz" class="py-20">
+            <div class="container mx-auto px-4">
+                <h2 class="text-4xl md:text-6xl font-bold text-center mb-16 neon-text">
+                    知识问答挑战
+                </h2>
+                
+                <div class="max-w-4xl mx-auto">
+                    <div id="quizContainer" class="glass-morphism p-8 rounded-2xl">
+                        <div class="flex justify-between items-center mb-8">
+                            <h3 class="text-2xl font-bold text-cyan-400">磁学知识测试</h3>
+                            <div class="text-right">
+                                <div class="text-sm text-gray-400">题目 <span id="currentQuestion">1</span> / <span id="totalQuestions">5</span></div>
+                                <div class="text-sm text-gray-400">得分: <span id="score" class="text-yellow-400 font-semibold">0</span></div>
+                            </div>
+                        </div>
+                        
+                        <div id="questionContainer">
+                            <!-- 问题将通过JavaScript动态生成 -->
+                        </div>
+                        
+                        <div id="quizResult" class="hidden text-center mt-8">
+                            <h3 class="text-3xl font-bold mb-4 text-cyan-400">测试完成！</h3>
+                            <div id="finalScore" class="text-2xl font-semibold text-yellow-400 mb-4"></div>
+                            <div id="performance" class="text-lg text-gray-300 mb-6"></div>
+                            <button id="restartQuiz" class="bg-gradient-to-r from-green-500 to-teal-500 px-8 py-3 rounded-lg font-semibold hover:from-teal-500 hover:to-green-500 transition-all">
+                                重新开始
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 页面底部 -->
+        <footer class="py-12 border-t border-gray-700">
+            <div class="container mx-auto px-4 text-center">
+                <div class="mb-8">
+                    <h3 class="text-2xl font-bold text-cyan-400 mb-4">学习总结</h3>
+                    <div class="grid md:grid-cols-3 gap-6">
+                        <div class="glass-morphism p-6 rounded-xl">
+                            <i class="fas fa-book text-3xl text-purple-400 mb-3"></i>
+                            <h4 class="font-semibold text-lg mb-2">理论掌握</h4>
+                            <p class="text-gray-300 text-sm">磁极性质、相互作用、磁场等基础概念</p>
+                        </div>
+                        <div class="glass-morphism p-6 rounded-xl">
+                            <i class="fas fa-flask text-3xl text-blue-400 mb-3"></i>
+                            <h4 class="font-semibold text-lg mb-2">实验技能</h4>
+                            <p class="text-gray-300 text-sm">七种经典实验的设计思路和操作方法</p>
+                        </div>
+                        <div class="glass-morphism p-6 rounded-xl">
+                            <i class="fas fa-lightbulb text-3xl text-yellow-400 mb-3"></i>
+                            <h4 class="font-semibold text-lg mb-2">创新能力</h4>
+                            <p class="text-gray-300 text-sm">教具制作和实验改进的创新思维</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="border-t border-gray-700 pt-8">
+                    <p class="text-gray-400 mb-2">《实验设计与教具制作》- 有趣的磁现象</p>
+                    <p class="text-gray-400 mb-4">高职院校小学科学教育专业课程</p>
+                    <p class="text-cyan-400 font-semibold">作者：蒋佳佳</p>
+                </div>
+            </div>
+        </footer>
+    </main>
+    
+    <script>
+        // 全局变量
+        let cursorTrails = [];
+        let particles = [];
+        let scene, camera, renderer;
+        
+        // 鼠标跟随效果
+        function initCursor() {
+            const cursor = document.getElementById('cursor');
+            let mouseX = 0, mouseY = 0;
+            
+            document.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+                
+                // 更新主光标位置
+                gsap.to(cursor, {
+                    x: mouseX - 10,
+                    y: mouseY - 10,
+                    duration: 0.1,
+                    ease: "power2.out"
+                });
+                
+                // 创建轨迹
+                createTrail(mouseX, mouseY);
+            });
+        }
+        
+        function createTrail(x, y) {
+            const trail = document.createElement('div');
+            trail.className = 'cursor-trail';
+            trail.style.left = (x - 3) + 'px';
+            trail.style.top = (y - 3) + 'px';
+            document.body.appendChild(trail);
+            
+            gsap.to(trail, {
+                scale: 0,
+                opacity: 0,
+                duration: 0.5,
+                ease: "power2.out",
+                onComplete: () => {
+                    trail.remove();
+                }
+            });
+        }
+        
+        // 粒子背景
+        function initParticles() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('particles').appendChild(renderer.domElement);
+            
+            // 创建粒子
+            const geometry = new THREE.BufferGeometry();
+            const particlesCount = 200;
+            const positions = new Float32Array(particlesCount * 3);
+            const colors = new Float32Array(particlesCount * 3);
+            
+            for (let i = 0; i < particlesCount * 3; i += 3) {
+                positions[i] = (Math.random() - 0.5) * 20;
+                positions[i + 1] = (Math.random() - 0.5) * 20;
+                positions[i + 2] = (Math.random() - 0.5) * 20;
+                
+                const color = new THREE.Color();
+                color.setHSL(Math.random() * 0.3 + 0.5, 1, 0.5);
+                colors[i] = color.r;
+                colors[i + 1] = color.g;
+                colors[i + 2] = color.b;
+            }
+            
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            
+            const material = new THREE.PointsMaterial({
+                size: 0.02,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.6
+            });
+            
+            const particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+            
+            camera.position.z = 5;
+            
+            // 动画循环
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                particleSystem.rotation.x += 0.001;
+                particleSystem.rotation.y += 0.002;
+                
+                renderer.render(scene, camera);
+            }
+            animate();
+        }
+        
+        // 磁极相互作用游戏
+        function initMagnetGame() {
+            const gameArea = document.getElementById('magnetGame');
+            const magnet1 = document.getElementById('magnet1');
+            const magnet2 = document.getElementById('magnet2');
+            const gameStatus = document.getElementById('gameStatus');
+            const resetBtn = document.getElementById('resetGame');
+            
+            let isDragging = false;
+            let currentMagnet = null;
+            let offset = { x: 0, y: 0 };
+            
+            function makeDraggable(magnet) {
+                magnet.addEventListener('mousedown', startDrag);
+                magnet.addEventListener('touchstart', startDrag);
+            }
+            
+            function startDrag(e) {
+                isDragging = true;
+                currentMagnet = e.target.closest('.magnet');
+                
+                const rect = currentMagnet.getBoundingClientRect();
+                const gameRect = gameArea.getBoundingClientRect();
+                
+                const clientX = e.clientX || e.touches[0].clientX;
+                const clientY = e.clientY || e.touches[0].clientY;
+                
+                offset.x = clientX - rect.left;
+                offset.y = clientY - rect.top;
+                
+                currentMagnet.style.zIndex = '10';
+                e.preventDefault();
+            }
+            
+            function drag(e) {
+                if (!isDragging || !currentMagnet) return;
+                
+                const gameRect = gameArea.getBoundingClientRect();
+                const clientX = e.clientX || e.touches[0].clientX;
+                const clientY = e.clientY || e.touches[0].clientY;
+                
+                let x = clientX - gameRect.left - offset.x;
+                let y = clientY - gameRect.top - offset.y;
+                
+                // 边界检测
+                x = Math.max(0, Math.min(x, gameArea.clientWidth - 60));
+                y = Math.max(0, Math.min(y, gameArea.clientHeight - 20));
+                
+                currentMagnet.style.left = x + 'px';
+                currentMagnet.style.top = y + 'px';
+                
+                // 检测相互作用
+                checkMagnetInteraction();
+                e.preventDefault();
+            }
+            
+            function endDrag() {
+                if (currentMagnet) {
+                    currentMagnet.style.zIndex = '1';
+                }
+                isDragging = false;
+                currentMagnet = null;
+            }
+            
+            function checkMagnetInteraction() {
+                const rect1 = magnet1.getBoundingClientRect();
+                const rect2 = magnet2.getBoundingClientRect();
+                
+                const center1X = rect1.left + rect1.width / 2;
+                const center1Y = rect1.top + rect1.height / 2;
+                const center2X = rect2.left + rect2.width / 2;
+                const center2Y = rect2.top + rect2.height / 2;
+                
+                const distance = Math.sqrt(Math.pow(center2X - center1X, 2) + Math.pow(center2Y - center1Y, 2));
+                
+                if (distance < 100) {
+                    gameStatus.textContent = "同极相斥！磁铁互相排斥";
+                    gameStatus.className = "text-red-400 font-semibold";
+                } else if (distance < 150) {
+                    gameStatus.textContent = "感受到磁力作用";
+                    gameStatus.className = "text-yellow-400 font-semibold";
+                } else {
+                    gameStatus.textContent = "磁铁距离较远，相互作用微弱";
+                    gameStatus.className = "text-gray-400 font-semibold";
+                }
+            }
+            
+            // 事件监听
+            document.addEventListener('mousemove', drag);
+            document.addEventListener('mouseup', endDrag);
+            document.addEventListener('touchmove', drag);
+            document.addEventListener('touchend', endDrag);
+            
+            makeDraggable(magnet1);
+            makeDraggable(magnet2);
+            
+            resetBtn.addEventListener('click', () => {
+                magnet1.style.left = '100px';
+                magnet1.style.top = '50px';
+                magnet2.style.left = '300px';
+                magnet2.style.top = '150px';
+                gameStatus.textContent = "位置已重置";
+                gameStatus.className = "text-cyan-400 font-semibold";
+            });
+        }
+        
+        // 磁化过程游戏
+        function initMagnetizationGame() {
+            const moleculeContainer = document.getElementById('moleculeContainer');
+            const magnetizeBtn = document.getElementById('magnetizeBtn');
+            const demagnetizeBtn = document.getElementById('demagnetizeBtn');
+            const progressBar = document.getElementById('magnetizationBar');
+            const levelDisplay = document.getElementById('magnetizationLevel');
+            const explanation = document.getElementById('magnetizationExplanation');
+            
+            let molecules = [];
+            let magnetizationLevel = 0;
+            let isAnimating = false;
+            
+            // 创建磁分子
+            function createMolecules() {
+                moleculeContainer.innerHTML = '';
+                molecules = [];
+                
+                for (let i = 0; i < 32; i++) {
+                    const molecule = document.createElement('div');
+                    molecule.className = 'w-8 h-8 rounded-full border-2 border-gray-500 flex items-center justify-center text-xs font-bold transition-all duration-300';
+                    molecule.style.backgroundColor = '#374151';
+                    molecule.style.color = '#9CA3AF';
+                    molecule.textContent = '↻';
+                    molecule.style.transform = `rotate(${Math.random() * 360}deg)`;
+                    
+                    moleculeContainer.appendChild(molecule);
+                    molecules.push(molecule);
+                }
+            }
+            
+            // 磁化动画
+            function animateMagnetization() {
+                if (isAnimating) return;
+                isAnimating = true;
+                
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += 2;
+                    magnetizationLevel = progress;
+                    
+                    progressBar.style.width = progress + '%';
+                    levelDisplay.textContent = progress + '%';
+                    
+                    // 更新磁分子方向
+                    molecules.forEach((molecule, index) => {
+                        if (index < (progress / 100) * molecules.length) {
+                            molecule.style.transform = 'rotate(0deg)';
+                            molecule.style.backgroundColor = '#EF4444';
+                            molecule.style.borderColor = '#DC2626';
+                            molecule.style.color = '#FFFFFF';
+                            molecule.textContent = '→';
+                        }
+                    });
+                    
+                    // 更新说明文字
+                    if (progress < 30) {
+                        explanation.textContent = "外磁场开始作用，部分磁分子开始转向...";
+                    } else if (progress < 70) {
+                        explanation.textContent = "更多磁分子排列整齐，磁性逐渐增强...";
+                    } else if (progress < 100) {
+                        explanation.textContent = "磁分子基本对齐，材料显示强磁性...";
+                    } else {
+                        explanation.textContent = "磁化完成！所有磁分子方向一致，材料具有强磁性。";
+                    }
+                    
+                    if (progress >= 100) {
+                        clearInterval(interval);
+                        isAnimating = false;
+                    }
+                }, 50);
+            }
+            
+            // 退磁动画
+            function animateDemagnetization() {
+                if (isAnimating) return;
+                isAnimating = true;
+                
+                let progress = magnetizationLevel;
+                const interval = setInterval(() => {
+                    progress -= 3;
+                    magnetizationLevel = Math.max(0, progress);
+                    
+                    progressBar.style.width = magnetizationLevel + '%';
+                    levelDisplay.textContent = magnetizationLevel + '%';
+                    
+                    // 随机化磁分子方向
+                    molecules.forEach((molecule, index) => {
+                        if (index >= (magnetizationLevel / 100) * molecules.length) {
+                            molecule.style.transform = `rotate(${Math.random() * 360}deg)`;
+                            molecule.style.backgroundColor = '#374151';
+                            molecule.style.borderColor = '#6B7280';
+                            molecule.style.color = '#9CA3AF';
+                            molecule.textContent = '↻';
+                        }
+                    });
+                    
+                    // 更新说明文字
+                    if (progress > 50) {
+                        explanation.textContent = "加热或振动使磁分子开始杂乱分布...";
+                    } else if (progress > 10) {
+                        explanation.textContent = "磁分子方向越来越无规律，磁性减弱...";
+                    } else {
+                        explanation.textContent = "退磁完成！磁分子方向杂乱，材料失去磁性。";
+                    }
+                    
+                    if (magnetizationLevel <= 0) {
+                        clearInterval(interval);
+                        isAnimating = false;
+                        explanation.textContent = "磁化前，磁分子（磁畴）方向杂乱无章，整体对外不显磁性。";
+                    }
+                }, 50);
+            }
+            
+            // 事件监听
+            magnetizeBtn.addEventListener('click', animateMagnetization);
+            demagnetizeBtn.addEventListener('click', animateDemagnetization);
+            
+            // 初始化
+            createMolecules();
+        }
+        
+        // 知识问答系统
+        function initQuiz() {
+            const questions = [
+                {
+                    question: "每个磁体都有几个磁极？",
+                    options: ["1个", "2个", "3个", "4个"],
+                    correct: 1,
+                    explanation: "每个磁体都有两个磁极——N极和S极，这是磁体的基本性质。"
+                },
+                {
+                    question: "同名磁极之间会发生什么现象？",
+                    options: ["相互吸引", "相互排斥", "无作用", "相互抵消"],
+                    correct: 1,
+                    explanation: "同名磁极相互排斥，异名磁极相互吸引，这是磁极相互作用的基本规律。"
+                },
+                {
+                    question: "磁极间的相互作用是通过什么发生的？",
+                    options: ["直接接触", "磁场", "空气", "重力"],
+                    correct: 1,
+                    explanation: "磁极间的相互作用是通过磁场发生的，磁场是磁力传递的媒介。"
+                },
+                {
+                    question: "在'打出来的磁性'实验中，钢棒要如何放置？",
+                    options: ["东西方向", "南北方向", "任意方向", "垂直放置"],
+                    correct: 1,
+                    explanation: "钢棒要按照南北方向放置，利用地磁场进行磁化，与水平面成约45°角。"
+                },
+                {
+                    question: "热退磁的原理是什么？",
+                    options: ["改变磁场方向", "达到居里温度", "增加磁场强度", "改变材料成分"],
+                    correct: 1,
+                    explanation: "热退磁的原理是加热使材料达到居里温度，磁畴的有序排列被破坏，材料失去磁性。"
+                }
+            ];
+            
+            let currentQuestionIndex = 0;
+            let score = 0;
+            let answered = false;
+            
+            const questionContainer = document.getElementById('questionContainer');
+            const currentQuestionSpan = document.getElementById('currentQuestion');
+            const totalQuestionsSpan = document.getElementById('totalQuestions');
+            const scoreSpan = document.getElementById('score');
+            const quizResult = document.getElementById('quizResult');
+            const finalScoreDiv = document.getElementById('finalScore');
+            const performanceDiv = document.getElementById('performance');
+            const restartBtn = document.getElementById('restartQuiz');
+            
+            totalQuestionsSpan.textContent = questions.length;
+            
+            function showQuestion() {
+                if (currentQuestionIndex >= questions.length) {
+                    showResults();
+                    return;
+                }
+                
+                const question = questions[currentQuestionIndex];
+                answered = false;
+                
+                currentQuestionSpan.textContent = currentQuestionIndex + 1;
+                
+                questionContainer.innerHTML = `
+                    <div class="mb-6">
+                        <h4 class="text-xl font-semibold mb-4 text-purple-400">
+                            ${question.question}
+                        </h4>
+                        <div class="space-y-3">
+                            ${question.options.map((option, index) => `
+                                <button class="quiz-option w-full text-left p-4 rounded-lg border border-gray-600 hover:border-cyan-400 transition-colors bg-gray-800 hover:bg-gray-700" data-index="${index}">
+                                    ${String.fromCharCode(65 + index)}. ${option}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div id="questionFeedback" class="hidden mt-4 p-4 rounded-lg"></div>
+                    <div class="text-center mt-6">
+                        <button id="nextQuestion" class="hidden bg-gradient-to-r from-cyan-500 to-blue-500 px-6 py-2 rounded-lg font-semibold hover:from-blue-500 hover:to-cyan-500 transition-all">
+                            下一题
+                        </button>
+                    </div>
+                `;
+                
+                // 添加选项点击事件
+                const options = questionContainer.querySelectorAll('.quiz-option');
+                options.forEach((option, index) => {
+                    option.addEventListener('click', () => selectAnswer(index));
+                });
+                
+                // 下一题按钮
+                const nextBtn = document.getElementById('nextQuestion');
+                nextBtn.addEventListener('click', () => {
+                    currentQuestionIndex++;
+                    showQuestion();
+                });
+            }
+            
+            function selectAnswer(selectedIndex) {
+                if (answered) return;
+                answered = true;
+                
+                const question = questions[currentQuestionIndex];
+                const options = questionContainer.querySelectorAll('.quiz-option');
+                const feedback = document.getElementById('questionFeedback');
+                const nextBtn = document.getElementById('nextQuestion');
+                
+                options.forEach((option, index) => {
+                    option.style.pointerEvents = 'none';
+                    if (index === question.correct) {
+                        option.style.backgroundColor = '#10B981';
+                        option.style.borderColor = '#059669';
+                    } else if (index === selectedIndex && index !== question.correct) {
+                        option.style.backgroundColor = '#EF4444';
+                        option.style.borderColor = '#DC2626';
+                    }
+                });
+                
+                if (selectedIndex === question.correct) {
+                    score++;
+                    scoreSpan.textContent = score;
+                    feedback.innerHTML = `
+                        <div class="text-green-400 font-semibold mb-2">✓ 回答正确！</div>
+                        <div class="text-gray-300">${question.explanation}</div>
+                    `;
+                    feedback.style.backgroundColor = 'rgba(16, 185, 129, 0.1)';
+                    feedback.style.borderColor = '#10B981';
+                } else {
+                    feedback.innerHTML = `
+                        <div class="text-red-400 font-semibold mb-2">✗ 回答错误</div>
+                        <div class="text-gray-300">${question.explanation}</div>
+                    `;
+                    feedback.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
+                    feedback.style.borderColor = '#EF4444';
+                }
+                
+                feedback.classList.remove('hidden');
+                feedback.style.border = '1px solid';
+                nextBtn.classList.remove('hidden');
+            }
+            
+            function showResults() {
+                questionContainer.classList.add('hidden');
+                quizResult.classList.remove('hidden');
+                
+                const percentage = Math.round((score / questions.length) * 100);
+                finalScoreDiv.textContent = `最终得分：${score}/${questions.length} (${percentage}%)`;
+                
+                let performance;
+                if (percentage >= 90) {
+                    performance = "优秀！您对磁现象的理解非常深刻！";
+                } else if (percentage >= 70) {
+                    performance = "良好！继续学习可以掌握得更好。";
+                } else if (percentage >= 60) {
+                    performance = "及格，建议复习相关知识点。";
+                } else {
+                    performance = "需要加强学习，重新阅读课程内容。";
+                }
+                performanceDiv.textContent = performance;
+            }
+            
+            function restartQuiz() {
+                currentQuestionIndex = 0;
+                score = 0;
+                scoreSpan.textContent = '0';
+                questionContainer.classList.remove('hidden');
+                quizResult.classList.add('hidden');
+                showQuestion();
+            }
+            
+            restartBtn.addEventListener('click', restartQuiz);
+            
+            // 开始测试
+            showQuestion();
+        }
+        
+        // 滚动动画
+        function initScrollAnimations() {
+            // 观察者配置
+            const observerOptions = {
+                threshold: 0.1,
+                rootMargin: '0px 0px -10% 0px'
+            };
+            
+            // 创建观察者
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('fade-in-up');
+                    }
+                });
+            }, observerOptions);
+            
+            // 观察所有需要动画的元素
+            const animateElements = document.querySelectorAll('.experiment-card, .glass-morphism');
+            animateElements.forEach(el => {
+                observer.observe(el);
+            });
+        }
+        
+        // 平滑滚动
+        function initSmoothScroll() {
+            const navLinks = document.querySelectorAll('nav a[href^="#"]');
+            
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const targetId = link.getAttribute('href').substring(1);
+                    const targetElement = document.getElementById(targetId);
+                    
+                    if (targetElement) {
+                        targetElement.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start'
+                        });
+                    }
+                });
+            });
+            
+            // 开始学习按钮
+            const startBtn = document.getElementById('startLearning');
+            startBtn.addEventListener('click', () => {
+                document.getElementById('theory').scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+            });
+        }
+        
+        // 响应式处理
+        function handleResize() {
+            if (renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 初始化各个功能模块
+            initCursor();
+            initParticles();
+            initMagnetGame();
+            initMagnetizationGame();
+            initQuiz();
+            initScrollAnimations();
+            initSmoothScroll();
+            
+            // 窗口大小变化处理
+            window.addEventListener('resize', handleResize);
+            
+            // 页面加载动画
+            gsap.from('nav', { y: -100, opacity: 0, duration: 1, ease: "power2.out" });
+            gsap.from('main > section:first-child h1', { y: 100, opacity: 0, duration: 1.2, delay: 0.3, ease: "power2.out" });
+            gsap.from('main > section:first-child p', { y: 50, opacity: 0, duration: 1, delay: 0.6, ease: "power2.out" });
+            gsap.from('main > section:first-child button', { y: 50, opacity: 0, duration: 1, delay: 0.9, ease: "power2.out" });
+            
+            console.log('有趣的磁现象 - 交互式学习网页已加载完成！');
+        });
+        
+        // 键盘快捷键
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'r') {
+                e.preventDefault();
+                location.reload();
+            }
+        });
+    </script>
+</body>
+</html>
